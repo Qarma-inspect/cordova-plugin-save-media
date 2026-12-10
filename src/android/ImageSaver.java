@@ -55,12 +55,8 @@ public class ImageSaver extends CordovaPlugin {
         } catch (JSONException e) {
             callbackContext.error(e.getMessage());
         }
-        if(isOlderThanAPI33()) {
-            if (PermissionHelper.hasPermission(this, WRITE_EXTERNAL_STORAGE)) {
-                performImageSave();
-            } else {
-               requestForPermissions();
-            }
+        if (needsWritePermission() && !PermissionHelper.hasPermission(this, WRITE_EXTERNAL_STORAGE)) {
+            requestForPermissions(WRITE_IMAGE_PERM_REQUEST_CODE);
         } else {
             performImageSave();
         }
@@ -84,12 +80,8 @@ public class ImageSaver extends CordovaPlugin {
                 callbackContext.error("Missing filePath");
                 return;
             }
-            if(isOlderThanAPI33()) {
-                if (PermissionHelper.hasPermission(this, WRITE_EXTERNAL_STORAGE)) {
-                    performVideoSave();
-                } else {
-                    requestForPermissions();
-                }
+            if (needsWritePermission() && !PermissionHelper.hasPermission(this, WRITE_EXTERNAL_STORAGE)) {
+                requestForPermissions(WRITE_VIDEO_PERM_REQUEST_CODE);
             } else {
                 performVideoSave();
             }
@@ -155,12 +147,15 @@ public class ImageSaver extends CordovaPlugin {
         }
     }
 
-    private void requestForPermissions() {
-        PermissionHelper.requestPermission(this, WRITE_IMAGE_PERM_REQUEST_CODE, WRITE_EXTERNAL_STORAGE);
+    private void requestForPermissions(int requestCode) {
+        PermissionHelper.requestPermission(this, requestCode, WRITE_EXTERNAL_STORAGE);
     }
 
-    private boolean isOlderThanAPI33() {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU;
+    // From Android 10 an app can add its own files to MediaStore without any storage permission.
+    // On Android 11 and 12 the permission can never be granted to an app targeting SDK 30+,
+    // so asking for it there always fails.
+    private boolean needsWritePermission() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.Q;
     }
 
 
@@ -175,7 +170,6 @@ public class ImageSaver extends CordovaPlugin {
 		switch (requestCode) {
             case WRITE_VIDEO_PERM_REQUEST_CODE:
                 delayInMilliseconds(() -> performVideoSave(), 1000);
-                performVideoSave();
                 break;
             case WRITE_IMAGE_PERM_REQUEST_CODE:
                 delayInMilliseconds(() -> performImageSave(), 1000);
